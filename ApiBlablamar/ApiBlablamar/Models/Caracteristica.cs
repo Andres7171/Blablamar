@@ -6,6 +6,13 @@ namespace ApiBlablamar.Models
     [Table("CARACTERISTICAS")]
     public class Caracteristica
     {
+
+
+
+
+
+
+
         [Key]
         [Column("IDCARACTERISTICA")] public int IdCaracteristica { get; set; }
         [Column("NOMBRE")] public string Nombre { get; set; } = string.Empty;
