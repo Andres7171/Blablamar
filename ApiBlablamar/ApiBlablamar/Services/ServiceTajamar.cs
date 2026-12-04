@@ -19,12 +19,14 @@ public class ServiceTajamar
         try
         {
             using var response = await _client.SendAsync(request);
+            string cuerpo = await response.Content.ReadAsStringAsync();
+
             if (!response.IsSuccessStatusCode) return null;
             return await response.Content.ReadFromJsonAsync<PerfilTajamarDto>();
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            return null; // la API del profe no responde
+            return null;
         }
     }
 }

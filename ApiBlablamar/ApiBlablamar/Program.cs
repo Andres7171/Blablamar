@@ -2,6 +2,8 @@ using ApiBlablamar.Data;
 using ApiBlablamar.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using ApiBlablamar.Helpers;
+using ApiBlablamar.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,13 @@ builder.Services.AddScoped<RepositoryEventos>();
 builder.Services.AddScoped<RepositoryCaracteristicas>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient<ServiceTajamar>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["ApiTajamar:BaseUrl"]!);
+});
+builder.Services.AddScoped<RepositoryUsuarios>();
+builder.Services.AddScoped<HelperUsuarioToken>();
 
 var app = builder.Build();
 
