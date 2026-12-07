@@ -202,5 +202,18 @@ namespace ApiBlablamar.Repositories
             await transaccion.CommitAsync();
             return true;
         }
+
+        // Borra la asistencia del alumno. Devuelve false si no estaba apuntado.
+        public async Task<bool> DesapuntarseAsync(int idEvento, int idAlumno)
+        {
+            Asistencia? asistencia = await this.context.Asistencias
+                .FirstOrDefaultAsync(a => a.IdEvento == idEvento && a.IdCursoUsuario == idAlumno);
+
+            if (asistencia == null) return false;
+
+            this.context.Asistencias.Remove(asistencia);
+            await this.context.SaveChangesAsync();
+            return true;
+        }
     }
 }

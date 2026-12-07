@@ -179,5 +179,35 @@ namespace ApiBlablamar.Controllers
             if (actualizado == null) return NotFound();
             return actualizado;                                                            // 200
         }
+
+        // DELETE /api/eventos/5/asistir
+        [HttpDelete("{id}/asistir")]
+        public async Task<ActionResult<EventoDto>> Desapuntarse(int id)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Evento? evento = await this.repo.GetEventoEntidadAsync(id);
+            if (evento == null) return NotFound();                                         // 404
+
+            if (evento.Estado == "CANCELADO")
+            {
+                return BadRequest("El evento está cancelado");                            // 400
+            }
+            if (evento.FechaHora < DateTime.UtcNow)
+            {
+                return BadRequest("No puedes desapuntarte de un evento que ya ha pasado"); // 400
+            }
+
+            bool borrado = await this.repo.DesapuntarseAsync(id, usuario.IdCursosUsuarios);
+            if (!borrado)
+            {
+                return NotFound("No estás apuntado a este evento");                       // 404
+            }
+
+            EventoDto? actualizado = await this.repo.FindEventoAsync(id);
+            if (actualizado == null) return NotFound();
+            return actualizado;                                                            // 200
+        }
     }
 }
