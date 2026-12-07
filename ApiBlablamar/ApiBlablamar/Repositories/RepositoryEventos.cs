@@ -1,6 +1,7 @@
 ﻿using ApiBlablamar.Data;
 using ApiBlablamar.DTOs;
 using Microsoft.EntityFrameworkCore;
+using ApiBlablamar.Models;
 
 namespace ApiBlablamar.Repositories
 {
@@ -57,6 +58,26 @@ namespace ApiBlablamar.Repositories
         {
             return await this.GetConsultaEventos()
                 .FirstOrDefaultAsync(e => e.IdEvento == idEvento);
+        }
+
+        // Inserta un evento y devuelve su id (el que genera la BBDD)
+        public async Task<int> InsertEventoAsync(int idCreador, EventoCreateDto dto, DateTime fechaUtc)
+        {
+            Evento evento = new Evento
+            {
+                IdCreador = idCreador,
+                Nombre = dto.Nombre,
+                Descripcion = dto.Descripcion,
+                FechaHora = fechaUtc,
+                Lugar = dto.Lugar,
+                Direccion = dto.Direccion,
+                Imagen = dto.Imagen,
+                Aforo = dto.Aforo
+            };
+
+            this.context.Eventos.Add(evento);
+            await this.context.SaveChangesAsync();
+            return evento.IdEvento;    
         }
     }
 }
