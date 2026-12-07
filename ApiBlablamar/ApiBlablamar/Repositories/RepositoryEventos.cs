@@ -102,5 +102,69 @@ namespace ApiBlablamar.Repositories
 
             await this.context.SaveChangesAsync();
         }
+
+        // Cancela el evento, sus viajes programados y genera las notificaciones.
+        // Un único SaveChanges = una única transacción: o se guarda todo o nada.
+        public async Task CancelarEventoAsync(Evento evento)
+        {
+            int idEvento = evento.IdEvento;
+            int idCreador = evento.IdCreador;
+
+            // 1. El evento
+            evento.Estado = "CANCELADO";
+
+            // 2. Avisar a los asistentes (menos al creador)
+            List<int> asistentes = await this.context.Asistencias
+                .Where(a => a.IdEvento == idEvento && a.IdCursoUsuario != idCreador)
+                .Select(a => a.IdCursoUsuario)
+                .ToListAsync();
+
+            foreach (int idAlumno in asistentes)
+            {
+                this.context.Notificaciones.Add(new Notificacion
+                {
+                    IdDestinatario = idAlumno,
+                    Tipo = "EVENTO_CANCELADO",
+                    IdEvento = idEvento
+                });
+            }
+
+            // 3. Cancelar sus viajes programados y avisar a conductor y pasajeros
+            List<Viaje> viajes = await this.context.Viajes
+                .Where(v => v.IdEvento == idEvento && v.Estado == "PROGRAMADO")
+                .ToListAsync();
+
+            foreach (Viaje viaje in viajes)
+            {
+                viaje.Estado = "CANCELADO";
+
+                List<int> pasajeros = await this.context.Solicitudes
+                    .Where(s => s.IdViaje == viaje.IdViaje
+                             && (s.Estado == "ACEPTADA" || s.Estado == "PENDIENTE"))
+                    .Select(s => s.IdPasajero)
+                    .ToListAsync();
+
+                // conductor + pasajeros, sin repetir y sin el creador del evento
+                List<int> destinatarios = pasajeros
+                    .Append(viaje.IdConductor)
+                    .Distinct()
+                    .Where(id => id != idCreador)
+                    .ToList();
+
+                foreach (int idAlumno in destinatarios)
+                {
+                    this.context.Notificaciones.Add(new Notificacion
+                    {
+                        IdDestinatario = idAlumno,
+                        Tipo = "VIAJE_CANCELADO",
+                        IdEvento = idEvento,
+                        IdViaje = viaje.IdViaje
+                    });
+                }
+            }
+
+            // 4. Guardar TODO de una vez
+            await this.context.SaveChangesAsync();
+        }
     }
 }

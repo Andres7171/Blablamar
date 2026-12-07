@@ -106,5 +106,35 @@ namespace ApiBlablamar.Controllers
             if (actualizado == null) return NotFound();
             return actualizado;                                 // 200
         }
+
+        // PUT /api/eventos/5/cancelar
+        [HttpPut("{id}/cancelar")]
+        public async Task<ActionResult<EventoDto>> CancelarEvento(int id)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                   // 401
+
+            Evento? evento = await this.repo.GetEventoEntidadAsync(id);
+            if (evento == null) return NotFound();                                        // 404
+
+            if (evento.IdCreador != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el creador puede cancelar el evento");       // 403
+            }
+            if (evento.Estado == "CANCELADO")
+            {
+                return BadRequest("El evento ya está cancelado");                        // 400
+            }
+            if (evento.FechaHora < DateTime.UtcNow)
+            {
+                return BadRequest("No se puede cancelar un evento que ya ha pasado");    // 400
+            }
+
+            await this.repo.CancelarEventoAsync(evento);
+
+            EventoDto? cancelado = await this.repo.FindEventoAsync(id);
+            if (cancelado == null) return NotFound();
+            return cancelado;                                                             // 200
+        }
     }
 }
