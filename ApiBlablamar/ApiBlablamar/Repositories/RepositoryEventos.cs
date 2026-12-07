@@ -16,6 +16,8 @@ namespace ApiBlablamar.Repositories
         // Consulta base: eventos + datos del creador + nº de asistentes
         private IQueryable<EventoDto> GetConsultaEventos()
         {
+            DateTime ahora = DateTime.UtcNow;
+
             return from e in this.context.Eventos
                    join cu in this.context.CursosUsuarios on e.IdCreador equals cu.IdCursoUsuario
                    join u in this.context.Usuarios on cu.IdUsuario equals (int?)u.IdUsuario
@@ -30,17 +32,22 @@ namespace ApiBlablamar.Repositories
                        Imagen = e.Imagen,
                        Aforo = e.Aforo,
                        Estado = e.Estado,
+                       // EF lo traduce a un CASE WHEN en SQL (igual que ESTADOREAL en VW_VIAJES)
+                       EstadoReal = e.Estado == "CANCELADO" ? "CANCELADO"
+                                  : e.FechaHora < ahora ? "FINALIZADO"
+                                  : "PUBLICADO",
                        NombreCreador = u.Nombre + " " + u.Apellidos,
                        ImagenCreador = u.Imagen,
                        NumAsistentes = this.context.Asistencias.Count(a => a.IdEvento == e.IdEvento)
                    };
         }
 
-        // Todos los eventos publicados, ordenados por fecha
+        // Eventos publicados que aún no han pasado, ordenados por fecha
         public async Task<List<EventoDto>> GetEventosAsync()
         {
+            DateTime ahora = DateTime.UtcNow;
             return await this.GetConsultaEventos()
-                .Where(e => e.Estado == "PUBLICADO")
+                .Where(e => e.Estado == "PUBLICADO" && e.FechaHora >= ahora)
                 .OrderBy(e => e.FechaHora)
                 .ToListAsync();
         }

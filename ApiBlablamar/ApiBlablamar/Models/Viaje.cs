@@ -12,6 +12,7 @@ namespace ApiBlablamar.Models
         [Column("IDEVENTO")] public int IdEvento { get; set; }
         [Column("IDCONDUCTOR")] public int IdConductor { get; set; }
         [Column("FECHAHORASALIDA")] public DateTime FechaHoraSalida { get; set; }   // UTC
+        [Column("FECHAHORALLEGADAESTIMADA")] public DateTime? FechaHoraLlegadaEstimada { get; set; }   // UTC, NULL = no indicada
         [Column("PLAZASTOTALES")] public byte PlazasTotales { get; set; }          // tinyint (1 a 8)
         [Column("PUNTOSALIDA")] public string PuntoSalida { get; set; } = string.Empty;
         [Column("PUNTORECOGIDA")] public string? PuntoRecogida { get; set; }       // NULL = se recoge en PUNTOSALIDA

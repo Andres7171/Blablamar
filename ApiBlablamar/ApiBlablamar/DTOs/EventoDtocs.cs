@@ -12,6 +12,9 @@
         public int? Aforo { get; set; }
         public string Estado { get; set; } = string.Empty;
 
+        // Calculado (no se guarda): PUBLICADO, CANCELADO o FINALIZADO (fecha ya pasada)
+        public string EstadoReal { get; set; } = string.Empty;
+
         // Datos que NO están en la tabla EVENTOS: vienen de otras tablas
         public string NombreCreador { get; set; } = string.Empty;
         public string? ImagenCreador { get; set; }
