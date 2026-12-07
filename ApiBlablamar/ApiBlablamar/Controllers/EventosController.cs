@@ -2,6 +2,7 @@
 using ApiBlablamar.Helpers;
 using ApiBlablamar.Repositories;
 using Microsoft.AspNetCore.Mvc;
+using ApiBlablamar.Models;
 
 namespace ApiBlablamar.Controllers
 {
@@ -54,6 +55,56 @@ namespace ApiBlablamar.Controllers
             EventoDto? creado = await this.repo.FindEventoAsync(idEvento);
 
             return CreatedAtAction(nameof(FindEvento), new { id = idEvento }, creado);
+        }
+
+        // PUT /api/eventos/5
+        [HttpPut("{id}")]
+        public async Task<ActionResult<EventoDto>> EditarEvento(int id, EventoCreateDto dto)
+        {
+            // 1. ¿Quién es?
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                   // 401
+
+            // 2. ¿Existe?
+            Evento? evento = await this.repo.GetEventoEntidadAsync(id);
+            if (evento == null) return NotFound();                                        // 404
+
+            // 3. ¿Es suyo?
+            if (evento.IdCreador != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el creador puede editar el evento");         // 403
+            }
+
+            // 4. ¿Se puede editar todavía?
+            if (evento.Estado == "CANCELADO")
+            {
+                return BadRequest("No se puede editar un evento cancelado");             // 400
+            }
+            if (evento.FechaHora < DateTime.UtcNow)
+            {
+                return BadRequest("No se puede editar un evento que ya ha pasado");      // 400
+            }
+
+            // 5. Validar los datos nuevos
+            DateTime fechaUtc = dto.FechaHora.ToUniversalTime();
+            if (fechaUtc <= DateTime.UtcNow)
+            {
+                return BadRequest("La fecha del evento debe ser futura");                // 400
+            }
+            if (dto.Aforo != null)
+            {
+                int apuntados = await this.repo.CountAsistentesAsync(id);
+                if (dto.Aforo < apuntados)
+                {
+                    return BadRequest($"El aforo no puede ser menor que los {apuntados} apuntados");  // 400
+                }
+            }
+
+            // 6. Guardar y devolver el evento actualizado
+            await this.repo.UpdateEventoAsync(evento, dto, fechaUtc);
+            EventoDto? actualizado = await this.repo.FindEventoAsync(id);
+            if (actualizado == null) return NotFound();
+            return actualizado;                                 // 200
         }
     }
 }

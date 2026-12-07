@@ -79,5 +79,28 @@ namespace ApiBlablamar.Repositories
             await this.context.SaveChangesAsync();
             return evento.IdEvento;    
         }
+
+        public async Task<Evento?> GetEventoEntidadAsync(int idEvento)
+        {
+            return await this.context.Eventos.FindAsync(idEvento);
+        }
+
+        public async Task<int> CountAsistentesAsync(int idEvento)
+        {
+            return await this.context.Asistencias.CountAsync(a => a.IdEvento == idEvento);
+        }
+
+        public async Task UpdateEventoAsync(Evento evento, EventoCreateDto dto, DateTime fechaUtc)
+        {
+            evento.Nombre = dto.Nombre;
+            evento.Descripcion = dto.Descripcion;
+            evento.FechaHora = fechaUtc;
+            evento.Lugar = dto.Lugar;
+            evento.Direccion = dto.Direccion;
+            evento.Imagen = dto.Imagen;
+            evento.Aforo = dto.Aforo;
+
+            await this.context.SaveChangesAsync();
+        }
     }
 }
