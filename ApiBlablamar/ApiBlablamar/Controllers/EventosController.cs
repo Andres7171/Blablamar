@@ -1,8 +1,9 @@
 ﻿using ApiBlablamar.DTOs;
 using ApiBlablamar.Helpers;
+using ApiBlablamar.Models;
 using ApiBlablamar.Repositories;
 using Microsoft.AspNetCore.Mvc;
-using ApiBlablamar.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace ApiBlablamar.Controllers
 {
@@ -135,6 +136,48 @@ namespace ApiBlablamar.Controllers
             EventoDto? cancelado = await this.repo.FindEventoAsync(id);
             if (cancelado == null) return NotFound();
             return cancelado;                                                             // 200
+        }
+
+        // POST /api/eventos/5/asistir
+        [HttpPost("{id}/asistir")]
+        public async Task<ActionResult<EventoDto>> Asistir(int id)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Evento? evento = await this.repo.GetEventoEntidadAsync(id);
+            if (evento == null) return NotFound();                                         // 404
+
+            if (evento.Estado == "CANCELADO")
+            {
+                return BadRequest("No puedes apuntarte a un evento cancelado");           // 400
+            }
+            if (evento.FechaHora < DateTime.UtcNow)
+            {
+                return BadRequest("No puedes apuntarte a un evento que ya ha pasado");    // 400
+            }
+            if (await this.repo.EstaApuntadoAsync(id, usuario.IdCursosUsuarios))
+            {
+                return Conflict("Ya estás apuntado a este evento");                       // 409
+            }
+
+            try
+            {
+                bool apuntado = await this.repo.ApuntarseAsync(id, usuario.IdCursosUsuarios, evento.Aforo);
+                if (!apuntado)
+                {
+                    return Conflict("El evento ha completado su aforo");                  // 409
+                }
+            }
+            catch (DbUpdateException)
+            {
+                // Dos peticiones simultáneas del mismo alumno: el UNIQUE de la BBDD frena la segunda
+                return Conflict("Ya estás apuntado a este evento");                       // 409
+            }
+
+            EventoDto? actualizado = await this.repo.FindEventoAsync(id);
+            if (actualizado == null) return NotFound();
+            return actualizado;                                                            // 200
         }
     }
 }

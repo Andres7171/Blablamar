@@ -2,6 +2,7 @@
 using ApiBlablamar.DTOs;
 using Microsoft.EntityFrameworkCore;
 using ApiBlablamar.Models;
+using System.Data;
 
 namespace ApiBlablamar.Repositories
 {
@@ -165,6 +166,41 @@ namespace ApiBlablamar.Repositories
 
             // 4. Guardar TODO de una vez
             await this.context.SaveChangesAsync();
+        }
+
+        // ¿Este alumno ya está apuntado a este evento?
+        public async Task<bool> EstaApuntadoAsync(int idEvento, int idAlumno)
+        {
+            return await this.context.Asistencias
+                .AnyAsync(a => a.IdEvento == idEvento && a.IdCursoUsuario == idAlumno);
+        }
+
+        // Apunta al alumno si queda aforo. Devuelve false si está lleno.
+        // Transacción Serializable: contar + insertar es atómico frente a otros usuarios.
+        public async Task<bool> ApuntarseAsync(int idEvento, int idAlumno, int? aforo)
+        {
+            using var transaccion = await this.context.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable);
+
+            if (aforo != null)
+            {
+                int apuntados = await this.context.Asistencias
+                    .CountAsync(a => a.IdEvento == idEvento);
+                if (apuntados >= aforo)
+                {
+                    return false;   // al salir sin Commit, la transacción se deshace sola
+                }
+            }
+
+            this.context.Asistencias.Add(new Asistencia
+            {
+                IdEvento = idEvento,
+                IdCursoUsuario = idAlumno
+            });
+            await this.context.SaveChangesAsync();
+
+            await transaccion.CommitAsync();
+            return true;
         }
     }
 }
