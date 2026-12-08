@@ -103,6 +103,56 @@ namespace ApiBlablamar.Repositories
             return viajes;
         }
 
+        // Viajes que ofrece el alumno (todos los estados), más recientes primero
+        public async Task<List<ViajeDto>> GetViajesConductorAsync(int idAlumno)
+        {
+            List<ViajeDto> viajes = await this.GetConsultaViajes()
+                .Where(v => v.IdConductor == idAlumno)
+                .OrderByDescending(v => v.FechaHoraSalida)
+                .ToListAsync();
+
+            await this.CargarCaracteristicasAsync(viajes);
+            return viajes;
+        }
+
+        // Viajes en los que el alumno ha pedido plaza, con SU solicitud más reciente de cada uno
+        public async Task<List<ViajePasajeroDto>> GetViajesPasajeroAsync(int idAlumno)
+        {
+            // 1. La solicitud más reciente de cada viaje (la de id más alto)
+            List<int> idsSolicitudes = await this.context.Solicitudes
+                .Where(s => s.IdPasajero == idAlumno)
+                .GroupBy(s => s.IdViaje)
+                .Select(g => g.Max(s => s.IdSolicitud))
+                .ToListAsync();
+
+            List<Solicitud> solicitudes = await this.context.Solicitudes
+                .Where(s => idsSolicitudes.Contains(s.IdSolicitud))
+                .ToListAsync();
+
+            // 2. Los viajes de esas solicitudes
+            List<int> idsViajes = solicitudes.Select(s => s.IdViaje).ToList();
+            List<ViajeDto> viajes = await this.GetConsultaViajes()
+                .Where(v => idsViajes.Contains(v.IdViaje))
+                .ToListAsync();
+            await this.CargarCaracteristicasAsync(viajes);
+
+            // 3. Juntar cada viaje con su solicitud (en memoria)
+            return viajes
+                .Select(v =>
+                {
+                    Solicitud s = solicitudes.First(s => s.IdViaje == v.IdViaje);
+                    return new ViajePasajeroDto
+                    {
+                        Viaje = v,
+                        IdSolicitud = s.IdSolicitud,
+                        EstadoSolicitud = s.Estado,
+                        FechaSolicitud = s.FechaSolicitud
+                    };
+                })
+                .OrderByDescending(vp => vp.Viaje.FechaHoraSalida)
+                .ToList();
+        }
+
         // Detalle de un viaje (cualquier estado) + pasajeros aceptados. null si no existe
         public async Task<ViajeDetalleDto?> FindViajeAsync(int idViaje)
         {

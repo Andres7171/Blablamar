@@ -24,6 +24,13 @@ namespace ApiBlablamar.Data
         // ----- Vista -----
         public DbSet<VistaViaje> VistaViajes => Set<VistaViaje>();
 
+        // Todas las fechas (DateTime y DateTime?) se leen como UTC -> el JSON lleva la "Z"
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            configurationBuilder.Properties<DateTime>().HaveConversion<FechaUtcConverter>();
+            configurationBuilder.Properties<DateTime?>().HaveConversion<FechaUtcConverter>();
+        }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // PK compuesta de la tabla N:M

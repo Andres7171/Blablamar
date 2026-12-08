@@ -35,6 +35,20 @@ namespace ApiBlablamar.Controllers
             return await this.repo.GetViajesEventoAsync(idEvento, caracteristicas);   // 200
         }
 
+        // GET /api/viajes/mios
+        [HttpGet("mios")]
+        public async Task<ActionResult<MisViajesDto>> GetMisViajes()
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                       // 401
+
+            return new MisViajesDto
+            {
+                ComoConductor = await this.repo.GetViajesConductorAsync(usuario.IdCursosUsuarios),
+                ComoPasajero = await this.repo.GetViajesPasajeroAsync(usuario.IdCursosUsuarios)
+            };                                                                // 200
+        }
+
         // GET /api/viajes/5
         [HttpGet("{id:int}")]
         public async Task<ActionResult<ViajeDetalleDto>> FindViaje(int id)
