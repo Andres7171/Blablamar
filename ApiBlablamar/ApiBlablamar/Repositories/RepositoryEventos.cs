@@ -224,6 +224,15 @@ namespace ApiBlablamar.Repositories
             return true;
         }
 
+        // ¿El alumno es conductor de algún viaje PROGRAMADO en este evento?
+        public async Task<bool> TieneViajeActivoAsync(int idEvento, int idAlumno)
+        {
+            return await this.context.Viajes
+                .AnyAsync(v => v.IdEvento == idEvento
+                            && v.IdConductor == idAlumno
+                            && v.Estado == "PROGRAMADO");
+        }
+
         // Borra la asistencia del alumno. Devuelve false si no estaba apuntado.
         public async Task<bool> DesapuntarseAsync(int idEvento, int idAlumno)
         {

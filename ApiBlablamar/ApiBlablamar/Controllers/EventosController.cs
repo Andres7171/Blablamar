@@ -214,6 +214,12 @@ namespace ApiBlablamar.Controllers
                 return BadRequest("No puedes desapuntarte de un evento que ya ha pasado"); // 400
             }
 
+            // Si ofrece un viaje activo en el evento, debe cancelarlo antes (controla el aforo)
+            if (await this.repo.TieneViajeActivoAsync(id, usuario.IdCursosUsuarios))
+            {
+                return BadRequest("Cancela antes tu viaje para poder desapuntarte del evento");   // 400
+            }
+
             bool borrado = await this.repo.DesapuntarseAsync(id, usuario.IdCursosUsuarios);
             if (!borrado)
             {

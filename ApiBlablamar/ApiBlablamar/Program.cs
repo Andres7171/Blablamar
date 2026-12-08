@@ -12,6 +12,7 @@ string connectionString = builder.Configuration.GetConnectionString("SqlBlaBlaMa
 builder.Services.AddDbContext<BlaBlaMarContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<RepositoryEventos>();
 builder.Services.AddScoped<RepositoryCaracteristicas>();
+builder.Services.AddScoped<RepositoryViajes>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
