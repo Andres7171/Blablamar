@@ -171,5 +171,45 @@ namespace ApiBlablamar.Controllers
             if (resultado == null) return NotFound();
             return resultado;                                                              // 200
         }
+
+        // PUT /api/solicitudes/5/cancelar
+        // Solo el pasajero: sale de la lista de espera o deja su plaza
+        [HttpPut("{id:int}/cancelar")]
+        public async Task<ActionResult<SolicitudDto>> Cancelar(int id)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Solicitud? solicitud = await this.repo.GetSolicitudEntidadAsync(id);
+            if (solicitud == null) return NotFound();                                      // 404
+
+            // Aquí el permiso es del PASAJERO de la solicitud (no del conductor)
+            if (solicitud.IdPasajero != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el pasajero puede cancelar su solicitud");    // 403
+            }
+            if (solicitud.Estado != "PENDIENTE" && solicitud.Estado != "ACEPTADA")
+            {
+                return BadRequest("Solo se pueden cancelar solicitudes pendientes o aceptadas");  // 400
+            }
+
+            Viaje? viaje = await this.repoViajes.GetViajeEntidadAsync(solicitud.IdViaje);
+            if (viaje == null) return NotFound();                                          // 404
+
+            if (viaje.Estado == "CANCELADO")
+            {
+                return BadRequest("El viaje ya está cancelado");                          // 400
+            }
+            if (viaje.FechaHoraSalida < DateTime.UtcNow)
+            {
+                return BadRequest("El viaje ya ha salido");                               // 400
+            }
+
+            await this.repo.CancelarSolicitudAsync(solicitud, viaje);
+
+            SolicitudDto? resultado = await this.repo.FindSolicitudAsync(id);
+            if (resultado == null) return NotFound();
+            return resultado;                                                              // 200
+        }
     }
 }

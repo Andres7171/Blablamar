@@ -126,6 +126,25 @@ namespace ApiBlablamar.Repositories
             await this.context.SaveChangesAsync();
         }
 
+        // El pasajero cancela su solicitud (pendiente o aceptada) y se avisa al conductor.
+        // Si estaba ACEPTADA, la plaza se libera sola en VW_VIAJES (no se acepta a nadie
+        // automáticamente: el conductor decide). FechaRespuesta no se toca. Un único SaveChanges.
+        public async Task CancelarSolicitudAsync(Solicitud solicitud, Viaje viaje)
+        {
+            solicitud.Estado = "CANCELADA";
+
+            this.context.Notificaciones.Add(new Notificacion
+            {
+                IdDestinatario = viaje.IdConductor,
+                Tipo = "SOLICITUD_CANCELADA",
+                IdEvento = viaje.IdEvento,
+                IdViaje = viaje.IdViaje,
+                IdSolicitud = solicitud.IdSolicitud
+            });
+
+            await this.context.SaveChangesAsync();
+        }
+
         // ¿Tiene ya una solicitud PENDIENTE o ACEPTADA en este viaje?
         public async Task<bool> TieneSolicitudActivaAsync(int idViaje, int idPasajero)
         {
