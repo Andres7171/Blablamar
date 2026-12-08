@@ -1,5 +1,6 @@
 using ApiBlablamar.Data;
 using ApiBlablamar.DTOs;
+using ApiBlablamar.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace ApiBlablamar.Repositories
@@ -130,6 +131,52 @@ namespace ApiBlablamar.Repositories
                 Viaje = viaje,
                 Pasajeros = pasajeros
             };
+        }
+
+        // ¿Existen TODAS estas características en el catálogo?
+        public async Task<bool> ExistenCaracteristicasAsync(List<int> ids)
+        {
+            int encontradas = await this.context.Caracteristicas
+                .CountAsync(c => ids.Contains(c.IdCaracteristica));
+            return encontradas == ids.Count;
+        }
+
+        // Crea el viaje y sus características. Devuelve el id del viaje.
+        // Dos SaveChanges -> transacción explícita para que se guarde todo o nada.
+        public async Task<int> InsertViajeAsync(int idEvento, int idConductor, ViajeCreateDto dto,
+                                                DateTime salidaUtc, DateTime? llegadaUtc, List<int> caracteristicas)
+        {
+            using var transaccion = await this.context.Database.BeginTransactionAsync();
+
+            Viaje viaje = new Viaje
+            {
+                IdEvento = idEvento,
+                IdConductor = idConductor,
+                FechaHoraSalida = salidaUtc,
+                FechaHoraLlegadaEstimada = llegadaUtc,
+                PlazasTotales = dto.PlazasTotales,
+                PuntoSalida = dto.PuntoSalida,
+                PuntoRecogida = dto.PuntoRecogida,
+                PuntoLlegada = dto.PuntoLlegada,
+                Descripcion = dto.Descripcion,
+                Precio = dto.Precio
+                // Estado y FechaCreacion ya tienen valor por defecto en el modelo
+            };
+            this.context.Viajes.Add(viaje);
+            await this.context.SaveChangesAsync();          // 1º: ahora viaje.IdViaje ya tiene valor
+
+            foreach (int idCaracteristica in caracteristicas)
+            {
+                this.context.ViajesCaracteristicas.Add(new ViajeCaracteristica
+                {
+                    IdViaje = viaje.IdViaje,
+                    IdCaracteristica = idCaracteristica
+                });
+            }
+            await this.context.SaveChangesAsync();          // 2º: las filas de VIAJECARACTERISTICAS
+
+            await transaccion.CommitAsync();
+            return viaje.IdViaje;
         }
     }
 }
