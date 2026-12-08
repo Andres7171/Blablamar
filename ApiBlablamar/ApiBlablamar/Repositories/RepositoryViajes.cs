@@ -1,0 +1,105 @@
+using ApiBlablamar.Data;
+using ApiBlablamar.DTOs;
+using Microsoft.EntityFrameworkCore;
+
+namespace ApiBlablamar.Repositories
+{
+    public class RepositoryViajes
+    {
+        private BlaBlaMarContext context;
+
+        public RepositoryViajes(BlaBlaMarContext context)
+        {
+            this.context = context;
+        }
+
+        // Consulta base: vista VW_VIAJES + evento + datos del conductor
+        // (las características se cargan aparte, ver CargarCaracteristicasAsync)
+        private IQueryable<ViajeDto> GetConsultaViajes()
+        {
+            return from v in this.context.VistaViajes
+                   join e in this.context.Eventos on v.IdEvento equals e.IdEvento
+                   join cu in this.context.CursosUsuarios on v.IdConductor equals cu.IdCursoUsuario
+                   join u in this.context.Usuarios on cu.IdUsuario equals (int?)u.IdUsuario
+                   select new ViajeDto
+                   {
+                       IdViaje = v.IdViaje,
+                       IdEvento = v.IdEvento,
+                       NombreEvento = e.Nombre,
+                       IdConductor = v.IdConductor,
+                       NombreConductor = u.Nombre + " " + u.Apellidos,
+                       ImagenConductor = u.Imagen,
+                       FechaHoraSalida = v.FechaHoraSalida,
+                       FechaHoraLlegadaEstimada = v.FechaHoraLlegadaEstimada,
+                       PlazasTotales = v.PlazasTotales,
+                       PlazasDisponibles = v.PlazasDisponibles,
+                       PuntoSalida = v.PuntoSalida,
+                       PuntoRecogida = v.PuntoRecogida,
+                       PuntoLlegada = v.PuntoLlegada,
+                       Descripcion = v.Descripcion,
+                       Precio = v.Precio,
+                       Estado = v.Estado,
+                       EstadoReal = v.EstadoReal
+                   };
+        }
+
+        // Rellena la lista de características de cada viaje con UNA sola consulta
+        private async Task CargarCaracteristicasAsync(List<ViajeDto> viajes)
+        {
+            List<int> idsViajes = viajes.Select(v => v.IdViaje).ToList();
+
+            var filas = await (from vc in this.context.ViajesCaracteristicas
+                               join c in this.context.Caracteristicas
+                                   on vc.IdCaracteristica equals c.IdCaracteristica
+                               where idsViajes.Contains(vc.IdViaje)
+                               select new
+                               {
+                                   vc.IdViaje,
+                                   Caracteristica = new CaracteristicaDto
+                                   {
+                                       IdCaracteristica = c.IdCaracteristica,
+                                       Nombre = c.Nombre,
+                                       Icono = c.Icono
+                                   }
+                               }).ToListAsync();
+
+            foreach (ViajeDto viaje in viajes)
+            {
+                viaje.Caracteristicas = filas
+                    .Where(f => f.IdViaje == viaje.IdViaje)
+                    .Select(f => f.Caracteristica)
+                    .ToList();
+            }
+        }
+
+        public async Task<bool> ExisteEventoAsync(int idEvento)
+        {
+            return await this.context.Eventos.AnyAsync(e => e.IdEvento == idEvento);
+        }
+
+        // Viajes no cancelados de un evento, ordenados por salida.
+        // Si llegan características, solo los viajes que tienen TODAS ellas.
+        public async Task<List<ViajeDto>> GetViajesEventoAsync(int idEvento, List<int> caracteristicas)
+        {
+            IQueryable<ViajeDto> consulta = this.GetConsultaViajes()
+                .Where(v => v.IdEvento == idEvento && v.Estado != "CANCELADO");
+
+            if (caracteristicas.Count > 0)
+            {
+                List<int> ids = caracteristicas.Distinct().ToList();
+                int total = ids.Count;
+
+                // el viaje debe tener tantas de las características pedidas como se han pedido
+                consulta = consulta.Where(v => this.context.ViajesCaracteristicas
+                    .Count(vc => vc.IdViaje == v.IdViaje && ids.Contains(vc.IdCaracteristica)) == total);
+            }
+
+            List<ViajeDto> viajes = await consulta
+                .OrderBy(v => v.FechaHoraSalida)
+                .ToListAsync();
+
+            await this.CargarCaracteristicasAsync(viajes);
+            return viajes;
+        }
+    }
+}
