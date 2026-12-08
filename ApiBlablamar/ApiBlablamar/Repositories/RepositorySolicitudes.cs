@@ -42,6 +42,34 @@ namespace ApiBlablamar.Repositories
                 .FirstOrDefaultAsync(s => s.IdSolicitud == idSolicitud);
         }
 
+        // Solicitudes activas de un viaje, separadas en aceptadas y pendientes (lista de espera)
+        public async Task<SolicitudesViajeDto> GetSolicitudesViajeAsync(int idViaje)
+        {
+            int plazasDisponibles = await this.context.VistaViajes
+                .Where(v => v.IdViaje == idViaje)
+                .Select(v => v.PlazasDisponibles)
+                .FirstOrDefaultAsync();
+
+            // Una sola consulta; se separan en memoria (son pocas por viaje)
+            List<SolicitudDto> activas = await this.GetConsultaSolicitudes()
+                .Where(s => s.IdViaje == idViaje
+                         && (s.Estado == "ACEPTADA" || s.Estado == "PENDIENTE"))
+                .ToListAsync();
+
+            return new SolicitudesViajeDto
+            {
+                PlazasDisponibles = plazasDisponibles,
+                Aceptadas = activas
+                    .Where(s => s.Estado == "ACEPTADA")
+                    .OrderBy(s => s.FechaRespuesta)
+                    .ToList(),
+                Pendientes = activas
+                    .Where(s => s.Estado == "PENDIENTE")
+                    .OrderBy(s => s.FechaSolicitud)
+                    .ToList()
+            };
+        }
+
         // ¿Tiene ya una solicitud PENDIENTE o ACEPTADA en este viaje?
         public async Task<bool> TieneSolicitudActivaAsync(int idViaje, int idPasajero)
         {

@@ -25,6 +25,25 @@ namespace ApiBlablamar.Controllers
             this.helper = helper;
         }
 
+        // GET /api/viajes/5/solicitudes
+        // Solo el conductor: aceptadas + pendientes (lista de espera), con ubicación y mensaje
+        [HttpGet("/api/viajes/{idViaje:int}/solicitudes")]
+        public async Task<ActionResult<SolicitudesViajeDto>> GetSolicitudesViaje(int idViaje)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Viaje? viaje = await this.repoViajes.GetViajeEntidadAsync(idViaje);
+            if (viaje == null) return NotFound();                                          // 404
+
+            if (viaje.IdConductor != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el conductor puede ver las solicitudes");     // 403
+            }
+
+            return await this.repo.GetSolicitudesViajeAsync(idViaje);                     // 200
+        }
+
         // POST /api/viajes/5/solicitudes
         // Si el coche está lleno también se acepta: queda PENDIENTE (lista de espera)
         [HttpPost("/api/viajes/{idViaje:int}/solicitudes")]
