@@ -108,6 +108,24 @@ namespace ApiBlablamar.Repositories
             return true;
         }
 
+        // Rechaza la solicitud y avisa al pasajero. Un único SaveChanges (no hay plazas que contar).
+        public async Task RechazarSolicitudAsync(Solicitud solicitud, Viaje viaje)
+        {
+            solicitud.Estado = "RECHAZADA";
+            solicitud.FechaRespuesta = DateTime.UtcNow;
+
+            this.context.Notificaciones.Add(new Notificacion
+            {
+                IdDestinatario = solicitud.IdPasajero,
+                Tipo = "SOLICITUD_RECHAZADA",
+                IdEvento = viaje.IdEvento,
+                IdViaje = viaje.IdViaje,
+                IdSolicitud = solicitud.IdSolicitud
+            });
+
+            await this.context.SaveChangesAsync();
+        }
+
         // ¿Tiene ya una solicitud PENDIENTE o ACEPTADA en este viaje?
         public async Task<bool> TieneSolicitudActivaAsync(int idViaje, int idPasajero)
         {

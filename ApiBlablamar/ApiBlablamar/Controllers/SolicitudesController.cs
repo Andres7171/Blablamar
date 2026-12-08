@@ -132,5 +132,44 @@ namespace ApiBlablamar.Controllers
             if (resultado == null) return NotFound();
             return resultado;                                                              // 200
         }
+
+        // PUT /api/solicitudes/5/rechazar
+        // Solo el conductor y solo solicitudes PENDIENTE
+        // (rechazar a un pasajero ya ACEPTADO queda pendiente de decidir)
+        [HttpPut("{id:int}/rechazar")]
+        public async Task<ActionResult<SolicitudDto>> Rechazar(int id)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Solicitud? solicitud = await this.repo.GetSolicitudEntidadAsync(id);
+            if (solicitud == null) return NotFound();                                      // 404
+
+            Viaje? viaje = await this.repoViajes.GetViajeEntidadAsync(solicitud.IdViaje);
+            if (viaje == null) return NotFound();                                          // 404
+
+            if (viaje.IdConductor != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el conductor puede rechazar solicitudes");    // 403
+            }
+            if (viaje.Estado == "CANCELADO")
+            {
+                return BadRequest("El viaje está cancelado");                             // 400
+            }
+            if (viaje.FechaHoraSalida < DateTime.UtcNow)
+            {
+                return BadRequest("El viaje ya ha salido");                               // 400
+            }
+            if (solicitud.Estado != "PENDIENTE")
+            {
+                return BadRequest("Solo se pueden rechazar solicitudes pendientes");      // 400
+            }
+
+            await this.repo.RechazarSolicitudAsync(solicitud, viaje);
+
+            SolicitudDto? resultado = await this.repo.FindSolicitudAsync(id);
+            if (resultado == null) return NotFound();
+            return resultado;                                                              // 200
+        }
     }
 }
