@@ -220,6 +220,12 @@ namespace ApiBlablamar.Controllers
                 return BadRequest("Cancela antes tu viaje para poder desapuntarte del evento");   // 400
             }
 
+            // Si tiene plaza pedida o confirmada en un viaje del evento, debe cancelarla antes
+            if (await this.repo.TieneSolicitudActivaAsync(id, usuario.IdCursosUsuarios))
+            {
+                return BadRequest("Cancela antes tu solicitud de viaje para poder desapuntarte del evento");   // 400
+            }
+
             bool borrado = await this.repo.DesapuntarseAsync(id, usuario.IdCursosUsuarios);
             if (!borrado)
             {
