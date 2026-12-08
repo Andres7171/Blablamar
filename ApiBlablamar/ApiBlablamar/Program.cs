@@ -14,6 +14,7 @@ builder.Services.AddScoped<RepositoryEventos>();
 builder.Services.AddScoped<RepositoryCaracteristicas>();
 builder.Services.AddScoped<RepositoryViajes>();
 builder.Services.AddScoped<RepositorySolicitudes>();
+builder.Services.AddScoped<RepositoryNotificaciones>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
