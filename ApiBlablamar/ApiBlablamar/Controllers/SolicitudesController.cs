@@ -1,0 +1,75 @@
+using ApiBlablamar.DTOs;
+using ApiBlablamar.Helpers;
+using ApiBlablamar.Models;
+using ApiBlablamar.Repositories;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace ApiBlablamar.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class SolicitudesController : ControllerBase
+    {
+        private RepositorySolicitudes repo;
+        private RepositoryViajes repoViajes;        // reutilizado: el viaje
+        private RepositoryEventos repoEventos;      // reutilizado: la asistencia al evento
+        private HelperUsuarioToken helper;
+
+        public SolicitudesController(RepositorySolicitudes repo, RepositoryViajes repoViajes,
+                                     RepositoryEventos repoEventos, HelperUsuarioToken helper)
+        {
+            this.repo = repo;
+            this.repoViajes = repoViajes;
+            this.repoEventos = repoEventos;
+            this.helper = helper;
+        }
+
+        // POST /api/viajes/5/solicitudes
+        // Si el coche está lleno también se acepta: queda PENDIENTE (lista de espera)
+        [HttpPost("/api/viajes/{idViaje:int}/solicitudes")]
+        public async Task<ActionResult<SolicitudDto>> PedirPlaza(int idViaje, SolicitudCreateDto dto)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Viaje? viaje = await this.repoViajes.GetViajeEntidadAsync(idViaje);
+            if (viaje == null) return NotFound();                                          // 404
+
+            if (viaje.Estado == "CANCELADO")
+            {
+                return BadRequest("El viaje está cancelado");                             // 400
+            }
+            if (viaje.FechaHoraSalida < DateTime.UtcNow)
+            {
+                return BadRequest("El viaje ya ha salido");                               // 400
+            }
+            if (viaje.IdConductor == usuario.IdCursosUsuarios)
+            {
+                return BadRequest("No puedes pedir plaza en tu propio viaje");            // 400
+            }
+            if (!await this.repoEventos.EstaApuntadoAsync(viaje.IdEvento, usuario.IdCursosUsuarios))
+            {
+                return BadRequest("Apúntate al evento antes de pedir plaza");             // 400
+            }
+            if (await this.repo.TieneSolicitudActivaAsync(idViaje, usuario.IdCursosUsuarios))
+            {
+                return Conflict("Ya tienes una solicitud activa en este viaje");          // 409
+            }
+
+            int idSolicitud;
+            try
+            {
+                idSolicitud = await this.repo.InsertSolicitudAsync(viaje, usuario.IdCursosUsuarios, dto);
+            }
+            catch (DbUpdateException)
+            {
+                // Dos peticiones a la vez: el índice UX_SOLICITUD_ACTIVA frena la segunda
+                return Conflict("Ya tienes una solicitud activa en este viaje");          // 409
+            }
+
+            SolicitudDto? creada = await this.repo.FindSolicitudAsync(idSolicitud);
+            return StatusCode(201, creada);                                                // 201
+        }
+    }
+}
