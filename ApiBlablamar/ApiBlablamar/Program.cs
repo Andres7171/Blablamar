@@ -13,6 +13,7 @@ builder.Services.AddDbContext<BlaBlaMarContext>(options => options.UseSqlServer(
 builder.Services.AddScoped<RepositoryEventos>();
 builder.Services.AddScoped<RepositoryCaracteristicas>();
 builder.Services.AddScoped<RepositoryViajes>();
+builder.Services.AddScoped<RepositorySolicitudes>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();

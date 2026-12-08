@@ -233,6 +233,18 @@ namespace ApiBlablamar.Repositories
                             && v.Estado == "PROGRAMADO");
         }
 
+        // ¿El alumno tiene una solicitud PENDIENTE o ACEPTADA en algún viaje PROGRAMADO de este evento?
+        // (el Any interior se traduce a un EXISTS en SQL)
+        public async Task<bool> TieneSolicitudActivaAsync(int idEvento, int idAlumno)
+        {
+            return await this.context.Solicitudes
+                .AnyAsync(s => s.IdPasajero == idAlumno
+                            && (s.Estado == "PENDIENTE" || s.Estado == "ACEPTADA")
+                            && this.context.Viajes.Any(v => v.IdViaje == s.IdViaje
+                                                         && v.IdEvento == idEvento
+                                                         && v.Estado == "PROGRAMADO"));
+        }
+
         // Borra la asistencia del alumno. Devuelve false si no estaba apuntado.
         public async Task<bool> DesapuntarseAsync(int idEvento, int idAlumno)
         {
