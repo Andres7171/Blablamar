@@ -95,5 +95,35 @@ namespace ApiBlablamar.Controllers
             ViajeDetalleDto? creado = await this.repo.FindViajeAsync(idViaje);
             return CreatedAtAction(nameof(FindViaje), new { id = idViaje }, creado);           // 201
         }
+
+        // PUT /api/viajes/5/cancelar
+        [HttpPut("{id:int}/cancelar")]
+        public async Task<ActionResult<ViajeDetalleDto>> CancelarViaje(int id)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Viaje? viaje = await this.repo.GetViajeEntidadAsync(id);
+            if (viaje == null) return NotFound();                                          // 404
+
+            if (viaje.IdConductor != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el conductor puede cancelar el viaje");       // 403
+            }
+            if (viaje.Estado == "CANCELADO")
+            {
+                return BadRequest("El viaje ya está cancelado");                          // 400
+            }
+            if (viaje.FechaHoraSalida < DateTime.UtcNow)
+            {
+                return BadRequest("No se puede cancelar un viaje que ya ha salido");      // 400
+            }
+
+            await this.repo.CancelarViajeAsync(viaje);
+
+            ViajeDetalleDto? cancelado = await this.repo.FindViajeAsync(id);
+            if (cancelado == null) return NotFound();
+            return cancelado;                                                              // 200
+        }
     }
 }

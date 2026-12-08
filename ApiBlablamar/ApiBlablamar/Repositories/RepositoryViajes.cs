@@ -178,5 +178,39 @@ namespace ApiBlablamar.Repositories
             await transaccion.CommitAsync();
             return viaje.IdViaje;
         }
+
+        // La entidad tal cual está en la tabla (para modificarla). null si no existe
+        public async Task<Viaje?> GetViajeEntidadAsync(int idViaje)
+        {
+            return await this.context.Viajes.FindAsync(idViaje);
+        }
+
+        // Cancela el viaje y avisa a sus pasajeros (aceptados y pendientes).
+        // Las solicitudes no se tocan (mismo criterio que al cancelar un evento).
+        // Un único SaveChanges = una única transacción.
+        public async Task CancelarViajeAsync(Viaje viaje)
+        {
+            viaje.Estado = "CANCELADO";
+
+            List<int> pasajeros = await this.context.Solicitudes
+                .Where(s => s.IdViaje == viaje.IdViaje
+                         && (s.Estado == "ACEPTADA" || s.Estado == "PENDIENTE"))
+                .Select(s => s.IdPasajero)
+                .Distinct()
+                .ToListAsync();
+
+            foreach (int idPasajero in pasajeros)
+            {
+                this.context.Notificaciones.Add(new Notificacion
+                {
+                    IdDestinatario = idPasajero,
+                    Tipo = "VIAJE_CANCELADO",
+                    IdEvento = viaje.IdEvento,
+                    IdViaje = viaje.IdViaje
+                });
+            }
+
+            await this.context.SaveChangesAsync();
+        }
     }
 }
