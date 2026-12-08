@@ -26,6 +26,7 @@ namespace ApiBlablamar.Repositories
                    select new EventoDto
                    {
                        IdEvento = e.IdEvento,
+                       IdCreador = e.IdCreador,
                        Nombre = e.Nombre,
                        Descripcion = e.Descripcion,
                        FechaHora = e.FechaHora,
@@ -59,6 +60,26 @@ namespace ApiBlablamar.Repositories
         {
             return await this.GetConsultaEventos()
                 .FirstOrDefaultAsync(e => e.IdEvento == idEvento);
+        }
+
+        // Eventos creados por el alumno (todos los estados), más recientes primero
+        public async Task<List<EventoDto>> GetEventosCreadosAsync(int idAlumno)
+        {
+            return await this.GetConsultaEventos()
+                .Where(e => e.IdCreador == idAlumno)
+                .OrderByDescending(e => e.FechaHora)
+                .ToListAsync();
+        }
+
+        // Eventos a los que el alumno está apuntado (todos los estados), más recientes primero
+        // El Any() dentro del Where se traduce a un WHERE EXISTS en SQL
+        public async Task<List<EventoDto>> GetEventosAsistoAsync(int idAlumno)
+        {
+            return await this.GetConsultaEventos()
+                .Where(e => this.context.Asistencias
+                    .Any(a => a.IdEvento == e.IdEvento && a.IdCursoUsuario == idAlumno))
+                .OrderByDescending(e => e.FechaHora)
+                .ToListAsync();
         }
 
         // Inserta un evento y devuelve su id (el que genera la BBDD)

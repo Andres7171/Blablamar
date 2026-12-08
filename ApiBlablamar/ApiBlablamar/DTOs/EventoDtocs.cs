@@ -3,6 +3,7 @@
     public class EventoDto
     {
         public int IdEvento { get; set; }
+        public int IdCreador { get; set; }     // para saber si el usuario actual es el creador
         public string Nombre { get; set; } = string.Empty;
         public string Descripcion { get; set; } = string.Empty;
         public DateTime FechaHora { get; set; }

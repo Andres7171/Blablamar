@@ -27,8 +27,23 @@ namespace ApiBlablamar.Controllers
             return await this.repo.GetEventosAsync();
         }
 
+        // GET /api/eventos/mios
+        // (la ruta fija "mios" tiene prioridad sobre "{id}")
+        [HttpGet("mios")]
+        public async Task<ActionResult<MisEventosDto>> GetMisEventos()
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                       // 401
+
+            return new MisEventosDto
+            {
+                Creados = await this.repo.GetEventosCreadosAsync(usuario.IdCursosUsuarios),
+                Asisto = await this.repo.GetEventosAsistoAsync(usuario.IdCursosUsuarios)
+            };                                                                // 200
+        }
+
         // GET /api/eventos/5
-        [HttpGet("{id}")]
+        [HttpGet("{id:int}")]
         public async Task<ActionResult<EventoDto>> FindEvento(int id)
         {
             EventoDto? evento = await this.repo.FindEventoAsync(id);
