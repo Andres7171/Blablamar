@@ -101,5 +101,35 @@ namespace ApiBlablamar.Repositories
             await this.CargarCaracteristicasAsync(viajes);
             return viajes;
         }
+
+        // Detalle de un viaje (cualquier estado) + pasajeros aceptados. null si no existe
+        public async Task<ViajeDetalleDto?> FindViajeAsync(int idViaje)
+        {
+            ViajeDto? viaje = await this.GetConsultaViajes()
+                .FirstOrDefaultAsync(v => v.IdViaje == idViaje);
+            if (viaje == null) return null;
+
+            // reutilizamos el método de la 6.1 pasándole una lista de un solo viaje
+            await this.CargarCaracteristicasAsync(new List<ViajeDto> { viaje });
+
+            List<PasajeroDto> pasajeros = await (
+                from s in this.context.Solicitudes
+                join cu in this.context.CursosUsuarios on s.IdPasajero equals cu.IdCursoUsuario
+                join u in this.context.Usuarios on cu.IdUsuario equals (int?)u.IdUsuario
+                where s.IdViaje == idViaje && s.Estado == "ACEPTADA"
+                orderby s.FechaRespuesta
+                select new PasajeroDto
+                {
+                    IdPasajero = s.IdPasajero,
+                    Nombre = u.Nombre + " " + u.Apellidos,
+                    Imagen = u.Imagen
+                }).ToListAsync();
+
+            return new ViajeDetalleDto
+            {
+                Viaje = viaje,
+                Pasajeros = pasajeros
+            };
+        }
     }
 }

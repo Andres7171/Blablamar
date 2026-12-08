@@ -31,5 +31,14 @@ namespace ApiBlablamar.Controllers
             }
             return await this.repo.GetViajesEventoAsync(idEvento, caracteristicas);   // 200
         }
+
+        // GET /api/viajes/5
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<ViajeDetalleDto>> FindViaje(int id)
+        {
+            ViajeDetalleDto? detalle = await this.repo.FindViajeAsync(id);
+            if (detalle == null) return NotFound();             // 404
+            return detalle;                                     // 200
+        }
     }
 }
