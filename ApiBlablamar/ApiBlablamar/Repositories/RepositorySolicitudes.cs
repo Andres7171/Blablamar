@@ -2,6 +2,7 @@ using ApiBlablamar.Data;
 using ApiBlablamar.DTOs;
 using ApiBlablamar.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace ApiBlablamar.Repositories
 {
@@ -68,6 +69,43 @@ namespace ApiBlablamar.Repositories
                     .OrderBy(s => s.FechaSolicitud)
                     .ToList()
             };
+        }
+
+        // La entidad tal cual está en la tabla (para modificarla). null si no existe
+        public async Task<Solicitud?> GetSolicitudEntidadAsync(int idSolicitud)
+        {
+            return await this.context.Solicitudes.FindAsync(idSolicitud);
+        }
+
+        // Acepta la solicitud si quedan plazas y avisa al pasajero. Devuelve false si el coche está lleno.
+        // Serializable: contar aceptadas + aceptar es atómico frente a otras peticiones.
+        public async Task<bool> AceptarSolicitudAsync(Solicitud solicitud, Viaje viaje)
+        {
+            using var transaccion = await this.context.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable);
+
+            int aceptadas = await this.context.Solicitudes
+                .CountAsync(s => s.IdViaje == viaje.IdViaje && s.Estado == "ACEPTADA");
+            if (aceptadas >= viaje.PlazasTotales)
+            {
+                return false;       // sin Commit: la transacción se deshace sola
+            }
+
+            solicitud.Estado = "ACEPTADA";
+            solicitud.FechaRespuesta = DateTime.UtcNow;
+
+            this.context.Notificaciones.Add(new Notificacion
+            {
+                IdDestinatario = solicitud.IdPasajero,
+                Tipo = "SOLICITUD_ACEPTADA",
+                IdEvento = viaje.IdEvento,
+                IdViaje = viaje.IdViaje,
+                IdSolicitud = solicitud.IdSolicitud
+            });
+
+            await this.context.SaveChangesAsync();      // un único SaveChanges: solicitud + notificación
+            await transaccion.CommitAsync();
+            return true;
         }
 
         // ¿Tiene ya una solicitud PENDIENTE o ACEPTADA en este viaje?

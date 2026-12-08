@@ -90,5 +90,47 @@ namespace ApiBlablamar.Controllers
             SolicitudDto? creada = await this.repo.FindSolicitudAsync(idSolicitud);
             return StatusCode(201, creada);                                                // 201
         }
+
+        // PUT /api/solicitudes/5/aceptar
+        // Solo el conductor; la lista de espera es manual (él decide a quién acepta)
+        [HttpPut("{id:int}/aceptar")]
+        public async Task<ActionResult<SolicitudDto>> Aceptar(int id)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Solicitud? solicitud = await this.repo.GetSolicitudEntidadAsync(id);
+            if (solicitud == null) return NotFound();                                      // 404
+
+            Viaje? viaje = await this.repoViajes.GetViajeEntidadAsync(solicitud.IdViaje);
+            if (viaje == null) return NotFound();                                          // 404
+
+            if (viaje.IdConductor != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el conductor puede aceptar solicitudes");     // 403
+            }
+            if (viaje.Estado == "CANCELADO")
+            {
+                return BadRequest("El viaje está cancelado");                             // 400
+            }
+            if (viaje.FechaHoraSalida < DateTime.UtcNow)
+            {
+                return BadRequest("El viaje ya ha salido");                               // 400
+            }
+            if (solicitud.Estado != "PENDIENTE")
+            {
+                return BadRequest("Solo se pueden aceptar solicitudes pendientes");       // 400
+            }
+
+            bool aceptada = await this.repo.AceptarSolicitudAsync(solicitud, viaje);
+            if (!aceptada)
+            {
+                return Conflict("No quedan plazas libres");                               // 409
+            }
+
+            SolicitudDto? resultado = await this.repo.FindSolicitudAsync(id);
+            if (resultado == null) return NotFound();
+            return resultado;                                                              // 200
+        }
     }
 }
