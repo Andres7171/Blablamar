@@ -96,6 +96,47 @@ namespace ApiBlablamar.Controllers
             return CreatedAtAction(nameof(FindViaje), new { id = idViaje }, creado);           // 201
         }
 
+        // PUT /api/viajes/5
+        // Solo descripción, características y plazas (al alza). Sin notificar.
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<ViajeDetalleDto>> EditarViaje(int id, ViajeUpdateDto dto)
+        {
+            UsuarioActualDto? usuario = await this.helper.GetUsuarioActualAsync();
+            if (usuario == null) return Unauthorized();                                    // 401
+
+            Viaje? viaje = await this.repo.GetViajeEntidadAsync(id);
+            if (viaje == null) return NotFound();                                          // 404
+
+            if (viaje.IdConductor != usuario.IdCursosUsuarios)
+            {
+                return StatusCode(403, "Solo el conductor puede editar el viaje");         // 403
+            }
+            if (viaje.Estado == "CANCELADO")
+            {
+                return BadRequest("No se puede editar un viaje cancelado");               // 400
+            }
+            if (viaje.FechaHoraSalida < DateTime.UtcNow)
+            {
+                return BadRequest("No se puede editar un viaje que ya ha salido");        // 400
+            }
+            if (dto.PlazasTotales < viaje.PlazasTotales)
+            {
+                return BadRequest($"Las plazas solo se pueden aumentar (actualmente {viaje.PlazasTotales})");  // 400
+            }
+
+            List<int> caracteristicas = dto.Caracteristicas.Distinct().ToList();
+            if (!await this.repo.ExistenCaracteristicasAsync(caracteristicas))
+            {
+                return BadRequest("Alguna característica no existe");                     // 400
+            }
+
+            await this.repo.UpdateViajeAsync(viaje, dto, caracteristicas);
+
+            ViajeDetalleDto? actualizado = await this.repo.FindViajeAsync(id);
+            if (actualizado == null) return NotFound();
+            return actualizado;                                                            // 200
+        }
+
         // PUT /api/viajes/5/cancelar
         [HttpPut("{id:int}/cancelar")]
         public async Task<ActionResult<ViajeDetalleDto>> CancelarViaje(int id)

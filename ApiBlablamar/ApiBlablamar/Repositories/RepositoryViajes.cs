@@ -179,6 +179,36 @@ namespace ApiBlablamar.Repositories
             return viaje.IdViaje;
         }
 
+        // Actualiza descripción, plazas y características. Un único SaveChanges.
+        public async Task UpdateViajeAsync(Viaje viaje, ViajeUpdateDto dto, List<int> caracteristicas)
+        {
+            viaje.Descripcion = dto.Descripcion;
+            viaje.PlazasTotales = dto.PlazasTotales;
+
+            // Características: quitar las que ya no están y añadir las nuevas.
+            // (Borrar todas y reinsertar fallaría: EF tendría dos objetos con la misma clave)
+            List<ViajeCaracteristica> actuales = await this.context.ViajesCaracteristicas
+                .Where(vc => vc.IdViaje == viaje.IdViaje)
+                .ToListAsync();
+
+            List<ViajeCaracteristica> sobran = actuales
+                .Where(vc => !caracteristicas.Contains(vc.IdCaracteristica))
+                .ToList();
+            this.context.ViajesCaracteristicas.RemoveRange(sobran);
+
+            List<int> idsActuales = actuales.Select(vc => vc.IdCaracteristica).ToList();
+            foreach (int idCaracteristica in caracteristicas.Where(id => !idsActuales.Contains(id)))
+            {
+                this.context.ViajesCaracteristicas.Add(new ViajeCaracteristica
+                {
+                    IdViaje = viaje.IdViaje,
+                    IdCaracteristica = idCaracteristica
+                });
+            }
+
+            await this.context.SaveChangesAsync();
+        }
+
         // La entidad tal cual está en la tabla (para modificarla). null si no existe
         public async Task<Viaje?> GetViajeEntidadAsync(int idViaje)
         {
