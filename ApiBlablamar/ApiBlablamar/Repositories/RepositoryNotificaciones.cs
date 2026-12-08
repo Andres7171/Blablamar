@@ -1,5 +1,6 @@
 using ApiBlablamar.Data;
 using ApiBlablamar.DTOs;
+using ApiBlablamar.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace ApiBlablamar.Repositories
@@ -56,6 +57,36 @@ namespace ApiBlablamar.Repositories
                 n.Mensaje = this.CrearMensaje(n);
             }
             return notificaciones;
+        }
+
+        // Nº de notificaciones no leídas (para la campanita)
+        public async Task<int> CountNoLeidasAsync(int idAlumno)
+        {
+            return await this.context.Notificaciones
+                .CountAsync(n => n.IdDestinatario == idAlumno && !n.Leida);
+        }
+
+        // La entidad tal cual está en la tabla. null si no existe
+        public async Task<Notificacion?> GetNotificacionEntidadAsync(int idNotificacion)
+        {
+            return await this.context.Notificaciones.FindAsync(idNotificacion);
+        }
+
+        // Marca una como leída (si ya lo estaba, no hace nada)
+        public async Task MarcarLeidaAsync(Notificacion notificacion)
+        {
+            if (notificacion.Leida) return;
+            notificacion.Leida = true;
+            await this.context.SaveChangesAsync();
+        }
+
+        // Marca todas las del alumno como leídas con un único UPDATE en SQL
+        // (sin cargarlas en memoria). Devuelve cuántas ha cambiado.
+        public async Task<int> MarcarTodasLeidasAsync(int idAlumno)
+        {
+            return await this.context.Notificaciones
+                .Where(n => n.IdDestinatario == idAlumno && !n.Leida)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.Leida, true));
         }
 
         private string CrearMensaje(NotificacionDto n)
