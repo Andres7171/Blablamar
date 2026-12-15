@@ -25,6 +25,15 @@ builder.Services.AddHttpClient<ServiceTajamar>(client =>
 builder.Services.AddScoped<RepositoryUsuarios>();
 builder.Services.AddScoped<HelperUsuarioToken>();
 
+// CORS: solo el front de Angular en local (ng serve)
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontLocal", policy =>
+        policy.WithOrigins("http://localhost:4200")
+              .AllowAnyHeader()
+              .AllowAnyMethod());
+});
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -34,6 +43,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors("FrontLocal");
 app.UseAuthorization();
 app.MapControllers();
 
