@@ -1,0 +1,43 @@
+@baseUrl = https://localhost:XXXX
+@token = PEGA_AQUI_TU_JWT_SIN_SUBIRLO
+@idEvento = 2
+@idViaje = 1
+@idSolicitud = 1
+
+### 1. Perfil del usuario autenticado (sin token -> 401)
+GET {{baseUrl}}/api/perfil/yo
+Authorization: Bearer {{token}}
+
+### 2. Listar eventos
+GET {{baseUrl}}/api/eventos
+Authorization: Bearer {{token}}
+
+### 3. Listar viajes de un evento (calculados desde VW_VIAJES)
+GET {{baseUrl}}/api/eventos/{{idEvento}}/viajes
+Authorization: Bearer {{token}}
+
+### 4. Solicitudes de un viaje (solo conductor -> 403 si no lo eres)
+GET {{baseUrl}}/api/viajes/{{idViaje}}/solicitudes
+Authorization: Bearer {{token}}
+
+### 5. Pedir plaza (duplicada activa -> 409; revisar campos exactos en SolicitudCreateDto.cs)
+POST {{baseUrl}}/api/viajes/{{idViaje}}/solicitudes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "ubicacion": "Metro Pacifico",
+  "mensaje": "Voy al evento"
+}
+
+### 6. Aceptar solicitud (sin plazas -> 409)
+PUT {{baseUrl}}/api/solicitudes/{{idSolicitud}}/aceptar
+Authorization: Bearer {{token}}
+
+### 7. Rechazar solicitud
+PUT {{baseUrl}}/api/solicitudes/{{idSolicitud}}/rechazar
+Authorization: Bearer {{token}}
+
+### 8. Cancelar solicitud (solo pasajero)
+PUT {{baseUrl}}/api/solicitudes/{{idSolicitud}}/cancelar
+Authorization: Bearer {{token}}
